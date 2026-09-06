@@ -1,0 +1,8 @@
+{
+  "name": "Sri Lanka FD Rates",
+  "description": "Compare Fixed Deposit options from leading Sri Lankan banks and calculate estimated FD returns.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
