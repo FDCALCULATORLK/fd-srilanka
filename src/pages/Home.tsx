@@ -1,15 +1,57 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import FDSearchForm from '../components/FDSearchForm';
 import FDResultCard from '../components/FDResultCard';
 import { SectionHeading } from '../components/Shared';
-import { mockProducts, getBankById } from '../data/mockData';
 
 export default function Home() {
-  // Get a few sample products to show on the homepage
-  const sampleProducts = mockProducts.slice(0, 4).map(product => ({
-    product,
-    bank: getBankById(product.bankId)!
-  }));
+  const [topRates, setTopRates] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchTopRates = async () => {
+      try {
+        const response = await fetch('/api/fd/top-rates');
+        const data = await response.json();
+        if (data.success) {
+          // Format them to match the expected props {product, bank}
+          const formatted = data.data.map((row: any) => ({
+            product: {
+              id: row.id,
+              bankId: row.bank_id,
+              productName: row.product_name,
+              customerType: row.customer_type,
+              tenure: row.tenure,
+              tenureUnit: row.tenure_unit,
+              interestRate: row.interest_rate,
+              paymentFrequency: row.payment_frequency,
+              minimumDeposit: row.minimum_deposit,
+              maximumDeposit: row.maximum_deposit,
+              effectiveFrom: row.effective_from,
+              status: row.status,
+              isDemo: row.is_demo
+            },
+            bank: {
+              id: row.banks.id,
+              name: row.banks.name,
+              slug: row.banks.slug,
+              logo: row.banks.logo,
+              website: row.banks.website,
+              phone: row.banks.phone,
+              description: row.banks.description,
+              status: row.banks.status
+            }
+          }));
+          setTopRates(formatted);
+        }
+      } catch (err) {
+        console.error('Failed to load top rates', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchTopRates();
+  }, []);
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -38,19 +80,28 @@ export default function Home() {
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
             <h2 className="font-bold text-slate-800">Popular Fixed Deposit Options</h2>
-            <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-100 uppercase hidden sm:inline-block">Demo Data Only</span>
           </div>
           
           <div className="p-6 bg-slate-50/50">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {sampleProducts.map((item) => (
-                <FDResultCard 
-                  key={item.product.id}
-                  product={item.product}
-                  bank={item.bank}
-                />
-              ))}
-            </div>
+            {loading ? (
+              <div className="flex justify-center py-8">
+                <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-200 border-t-blue-600"></div>
+              </div>
+            ) : topRates.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {topRates.map((item) => (
+                  <FDResultCard 
+                    key={item.product.id}
+                    product={item.product}
+                    bank={item.bank}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-slate-500">
+                No active rates available to display.
+              </div>
+            )}
             
             <div className="mt-8 text-center">
               <Link

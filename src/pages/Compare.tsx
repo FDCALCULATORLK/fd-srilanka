@@ -4,8 +4,7 @@ import FDSearchForm from '../components/FDSearchForm';
 import ComparisonTable from '../components/ComparisonTable';
 import FDResultCard from '../components/FDResultCard';
 import { EmptyState, SectionHeading } from '../components/Shared';
-import { getFilteredProducts } from '../utils/filters';
-import { mockBanks } from '../data/mockData';
+import { Bank } from '../types/fd';
 
 export default function Compare() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -14,7 +13,27 @@ export default function Compare() {
   
   // Extra filters
   const [selectedBank, setSelectedBank] = useState<string>('All');
+  const [banks, setBanks] = useState<Bank[]>([]);
   
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Fetch banks for the filter dropdown
+    const fetchBanks = async () => {
+      try {
+        const response = await fetch('/api/fd/banks');
+        const data = await response.json();
+        if (data.success) {
+          setBanks(data.data);
+        }
+      } catch (err) {
+        console.error('Failed to load banks for filter', err);
+      }
+    };
+    fetchBanks();
+  }, []);
+
   useEffect(() => {
     // If URL has params, run search automatically
     const amount = searchParams.get('amount');
@@ -27,22 +46,71 @@ export default function Compare() {
     const bankSlug = searchParams.get('bank');
     if (bankSlug) setSelectedBank(bankSlug);
 
+    const fetchResults = async () => {
+      setLoading(true);
+      setError(null);
+
+      // Map frontend enum values to backend API enum values
+      const unitMap: Record<string, string> = { 'Days': 'days', 'Months': 'months', 'Years': 'years' };
+      const typeMap: Record<string, string> = { 'Individual': 'individual', 'Senior Citizen': 'senior_citizen', 'Corporate': 'corporate' };
+      const freqMap: Record<string, string> = { 'At Maturity': 'at_maturity', 'Monthly': 'monthly', 'Quarterly': 'quarterly', 'Annually': 'annually', 'All': 'all' };
+
+      const apiPayload = {
+        amount: Number(amount || 1000000),
+        tenure: Number(tenure || 12),
+        unit: unitMap[unit] || 'months',
+        customer_type: typeMap[type] || 'individual',
+        payment_frequency: freqMap[freq] || 'at_maturity',
+      };
+
+      try {
+        const response = await fetch('/api/fd/compare', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(apiPayload),
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          // Client-side filtering for specific bank if selected
+          let finalResults = data.results;
+          if (selectedBank !== 'All') {
+            finalResults = finalResults.filter((r: any) => r.bankData?.slug === selectedBank);
+          }
+          
+          // Map backend flat format back to the frontend's nested format expected by UI components
+          const mappedResults = finalResults.map((r: any) => ({
+            product: r.productData,
+            bank: r.bankData,
+            calculation: {
+              netInterest: r.netInterest,
+              estimatedMaturityValue: r.netMaturity
+            },
+            isBestReturn: r.isBestReturn
+          }));
+          
+          setResults(mappedResults);
+          setHasSearched(true);
+        } else {
+          setError(data.error || 'Failed to fetch comparison results');
+          setResults([]);
+        }
+      } catch (err) {
+        console.error('Error fetching FD rates:', err);
+        setError('An unexpected error occurred. Please try again.');
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     if (amount && tenure) {
-      const filtered = getFilteredProducts(
-        Number(amount),
-        Number(tenure),
-        unit,
-        type,
-        freq,
-        selectedBank !== 'All' ? selectedBank : undefined
-      );
-      setResults(filtered);
-      setHasSearched(true);
+      fetchResults();
     } else if (bankSlug) {
-      // If only bank is specified, use defaults
-      const filtered = getFilteredProducts(1000000, 12, 'Months', 'Individual', 'At Maturity', bankSlug);
-      setResults(filtered);
-      setHasSearched(true);
+      fetchResults();
     }
   }, [searchParams, selectedBank]);
 
@@ -58,7 +126,20 @@ export default function Compare() {
           <FDSearchForm />
         </div>
 
-        {hasSearched && (
+        {loading && (
+          <div className="text-center py-12">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-200 border-t-blue-600"></div>
+            <p className="mt-4 text-sm font-bold text-slate-500 uppercase tracking-widest">Loading Rates...</p>
+          </div>
+        )}
+
+        {error && !loading && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-xl mb-8">
+            <p className="font-bold">{error}</p>
+          </div>
+        )}
+
+        {hasSearched && !loading && !error && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-200 mb-8">
               <h3 className="text-sm font-bold text-slate-800 mb-4 sm:mb-0 uppercase tracking-widest">
@@ -73,7 +154,7 @@ export default function Compare() {
                   onChange={(e) => setSelectedBank(e.target.value)}
                 >
                   <option value="All">All Banks</option>
-                  {mockBanks.map(b => (
+                  {banks.map(b => (
                     <option key={b.id} value={b.slug}>{b.name}</option>
                   ))}
                 </select>
@@ -109,7 +190,7 @@ export default function Compare() {
           </div>
         )}
         
-        {!hasSearched && (
+        {!hasSearched && !loading && !error && (
            <EmptyState 
            title="Enter your details to compare" 
            description="Use the search form above to specify your deposit amount and tenure to view matched demo FD rates."
