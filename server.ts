@@ -11,7 +11,7 @@ async function startServer() {
   const app = express();
   // Render provides the PORT env var. However, AI Studio requires port 3000.
   // We prioritize Render's PORT if in production, otherwise 3000.
-  const PORT = process.env.NODE_ENV === 'production' ? (process.env.PORT || 3000) : 3000;
+  const PORT = process.env.NODE_ENV === 'production' ? parseInt(process.env.PORT || '3000', 10) : 3000;
 
   app.use(express.json());
 
@@ -146,28 +146,127 @@ async function startServer() {
     }
   });
 
+
+  // API Route: Get Pending Reviews
+  app.get('/api/admin/sync/pending', requireAdmin, async (req, res) => {
+    try {
+      const { data, error } = await supabase
+        .from('pending_reviews')
+        .select('*, banks(name)')
+        .eq('status', 'pending_review')
+        .order('created_at', { ascending: false });
+        
+      if (error) throw error;
+      res.json(data);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // API Route: Approve Pending Review
+  app.post('/api/admin/sync/approve/:id', requireAdmin, async (req, res) => {
+    try {
+      // 1. Get the pending review
+      const { data: review, error: reviewError } = await supabase
+        .from('pending_reviews')
+        .select('*')
+        .eq('id', req.params.id)
+        .single();
+        
+      if (reviewError || !review) throw new Error('Pending review not found');
+      if (review.status !== 'pending_review') throw new Error('Already reviewed');
+
+      // 2. Update or Insert fd_products
+      let targetProductId = review.product_id;
+      if (targetProductId) {
+        await supabase.from('fd_products').update({
+          interest_rate: review.new_interest_rate,
+          last_verified: new Date().toISOString(),
+          source_url: review.source_url,
+          source_type: review.source_type,
+          source_priority: review.source_priority,
+          verification_status: 'verified'
+        }).eq('id', targetProductId);
+        
+        await supabase.from('rate_history').insert({
+          product_id: targetProductId,
+          previous_interest_rate: review.previous_interest_rate || 0,
+          new_interest_rate: review.new_interest_rate,
+          source_type: review.source_type,
+          source: review.source_type
+        });
+      } else {
+        const { data: newProd } = await supabase.from('fd_products').insert({
+          bank_id: review.bank_id,
+          product_name: review.product_name,
+          customer_type: review.customer_type,
+          tenure: review.tenure,
+          tenure_unit: review.tenure_unit,
+          interest_rate: review.new_interest_rate,
+          payment_frequency: review.payment_frequency,
+          minimum_deposit: review.minimum_deposit || 0,
+          sync_mode: 'automatic',
+          status: 'active',
+          source_url: review.source_url,
+          last_verified: new Date().toISOString(),
+          is_demo: false,
+          source_type: review.source_type,
+          source_priority: review.source_priority,
+          verification_status: 'verified'
+        }).select().single();
+        
+        if (newProd) {
+          targetProductId = newProd.id;
+          await supabase.from('rate_history').insert({
+            product_id: targetProductId,
+            previous_interest_rate: 0,
+            new_interest_rate: review.new_interest_rate,
+            source_type: review.source_type,
+            source: review.source_type
+          });
+        }
+      }
+
+      // 3. Mark as approved
+      await supabase.from('pending_reviews').update({
+        status: 'approved',
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: (req as any).user.id
+      }).eq('id', req.params.id);
+
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // API Route: Reject Pending Review
+  app.post('/api/admin/sync/reject/:id', requireAdmin, async (req, res) => {
+    try {
+      await supabase.from('pending_reviews').update({
+        status: 'rejected',
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: (req as any).user.id
+      }).eq('id', req.params.id);
+      
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // API Route: Test Scrape (Admin only, does not save to DB)
   app.post('/api/admin/sync/test/:bankSlug', requireAdmin, async (req, res) => {
     try {
-      const { getScraper } = await import('./src/services/scraper/scraperFactory.js');
-      const scraper = getScraper(req.params.bankSlug);
+      const { SyncEngine } = await import('./src/services/scraper/syncEngine.js');
+      const engine = new SyncEngine();
+      const result = await engine.testScrape(req.params.bankSlug);
       
-      if (!scraper) {
-        return res.status(404).json({ error: 'Scraper not found for this bank' });
+      if (!result.success) {
+        return res.status(404).json(result);
       }
-
-      const rates = await scraper.scrape();
       
-      const { validateRatesList } = await import('./src/services/scraper/core/validator.js');
-      const validRates = validateRatesList(rates);
-
-      res.json({
-        success: true,
-        sourceUrl: scraper.sourceUrl,
-        extractedCount: rates.length,
-        validCount: validRates.length,
-        rates: validRates
-      });
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ 
         success: false, 
@@ -255,12 +354,15 @@ async function startServer() {
       };
 
       // Call Service Layer
-      const results = await compareFDRates(requestObj);
+      const compareOutput = await compareFDRates(requestObj);
 
       const response: CompareResponse = {
         success: true,
         request: requestObj,
-        results
+        results: compareOutput.results,
+        isExactMatch: compareOutput.isExactMatch,
+        fallbackMessage: compareOutput.fallbackMessage,
+        strategyMessage: compareOutput.strategyMessage
       };
 
       return res.json(response);
@@ -285,6 +387,10 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
+
+  
+  const { initScheduler } = await import('./src/services/scraper/scheduler.js');
+  initScheduler();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);

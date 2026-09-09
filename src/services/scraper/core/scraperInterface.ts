@@ -8,6 +8,7 @@ export interface ScrapedRate {
   interestRate: number;
   paymentFrequency: PaymentFrequency;
   minimumDeposit?: number;
+  effectiveDate?: string;
 }
 
 export interface BankScraper {

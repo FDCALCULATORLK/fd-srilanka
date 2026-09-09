@@ -48,7 +48,9 @@ const FDResultCard: React.FC<FDResultCardProps> = ({ product, bank, isBestReturn
           </div>
           <div className="text-right">
             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">Min. Deposit</p>
-            <p className="text-sm font-bold text-slate-700">{formatCurrency(product.minimumDeposit)}</p>
+            <p className="text-sm font-bold text-slate-700">
+              {product.minimumDeposit === 0 ? "Not published" : formatCurrency(product.minimumDeposit)}
+            </p>
           </div>
         </div>
 

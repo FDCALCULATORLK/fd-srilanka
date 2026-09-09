@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CustomerType, PaymentFrequency, TenureUnit } from '../types';
 
@@ -16,7 +16,6 @@ export default function FDSearchForm() {
     
     if (Number(amount) <= 0 || Number(tenure) <= 0) return;
 
-    // Navigate to compare page with search params
     const params = new URLSearchParams({
       amount: amount.toString(),
       tenure: tenure.toString(),
@@ -26,6 +25,20 @@ export default function FDSearchForm() {
     });
     
     navigate(`/compare?${params.toString()}`);
+  };
+
+  const getQuickSelectOptions = () => {
+    switch(tenureUnit) {
+      case 'Months': return [1, 2, 3, 4, 6];
+      case 'Years': return [1, 2, 3, 4, 5, 6];
+      case 'Days': return [100, 200, 300];
+      default: return [];
+    }
+  };
+
+  const handleUnitChange = (unit: TenureUnit) => {
+    setTenureUnit(unit);
+    // Optionally change the tenure to a sensible default for the unit, but keeping existing is fine.
   };
 
   return (
@@ -62,29 +75,48 @@ export default function FDSearchForm() {
           <label htmlFor="tenure" className="block text-[10px] font-bold text-slate-400 uppercase mb-2 tracking-widest">
             Tenure
           </label>
-          <div className="flex gap-2">
-            <select
-              id="tenure"
-              name="tenure"
-              className="w-full bg-slate-800 border-none rounded-2xl py-4 px-4 text-white font-medium focus:ring-2 focus:ring-blue-500 appearance-none"
-              value={tenure}
-              onChange={(e) => setTenure(e.target.value)}
-            >
-              {[3, 6, 12, 18, 24, 36].map((t) => (
-                <option key={t} value={t}>{t}</option>
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <input
+                type="number"
+                id="tenure"
+                name="tenure"
+                min="0.1"
+                step="any"
+                className="w-full bg-slate-800 border-none rounded-2xl py-4 px-4 text-white font-medium focus:ring-2 focus:ring-blue-500 appearance-none"
+                value={tenure}
+                onChange={(e) => setTenure(e.target.value)}
+                required
+                placeholder="e.g. 18"
+              />
+              <select
+                id="tenureUnit"
+                name="tenureUnit"
+                className="w-32 bg-slate-800 border-none rounded-2xl py-4 px-4 text-white font-medium focus:ring-2 focus:ring-blue-500 appearance-none"
+                value={tenureUnit}
+                onChange={(e) => handleUnitChange(e.target.value as TenureUnit)}
+              >
+                <option value="Days">Days</option>
+                <option value="Months">Months</option>
+                <option value="Years">Years</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-1">
+              {getQuickSelectOptions().map(val => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setTenure(val.toString())}
+                  className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-colors ${
+                    tenure === val.toString() 
+                      ? 'bg-blue-600 text-white' 
+                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                  }`}
+                >
+                  {val} {tenureUnit === 'Days' ? 'Days' : tenureUnit === 'Months' ? (val === 1 ? 'Month' : 'Months') : (val === 1 ? 'Year' : 'Years')}
+                </button>
               ))}
-            </select>
-            <select
-              id="tenureUnit"
-              name="tenureUnit"
-              className="w-32 bg-slate-800 border-none rounded-2xl py-4 px-4 text-white font-medium focus:ring-2 focus:ring-blue-500 appearance-none"
-              value={tenureUnit}
-              onChange={(e) => setTenureUnit(e.target.value as TenureUnit)}
-            >
-              <option value="Days">Days</option>
-              <option value="Months">Months</option>
-              <option value="Years">Years</option>
-            </select>
+            </div>
           </div>
         </div>
 

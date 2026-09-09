@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import FDSearchForm from '../components/FDSearchForm';
 import FDResultCard from '../components/FDResultCard';
 import { SectionHeading } from '../components/Shared';
+import LoadingState from '../components/LoadingState';
 
 export default function Home() {
   const [topRates, setTopRates] = useState<any[]>([]);
@@ -84,9 +85,7 @@ export default function Home() {
           
           <div className="p-6 bg-slate-50/50">
             {loading ? (
-              <div className="flex justify-center py-8">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-slate-200 border-t-blue-600"></div>
-              </div>
+              <LoadingState />
             ) : topRates.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {topRates.map((item) => (

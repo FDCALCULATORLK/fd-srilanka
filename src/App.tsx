@@ -1,3 +1,4 @@
+import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -11,6 +12,7 @@ import Login from './pages/admin/Login';
 import AdminDashboard from './pages/admin/Dashboard';
 import AdminBanks from './pages/admin/Banks';
 import AdminRates from './pages/admin/Rates';
+import AdminSync from './pages/admin/Sync';
 import AdminLayout from './pages/admin/AdminLayout';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -31,6 +33,7 @@ export default function App() {
               <Route index element={<AdminDashboard />} />
               <Route path="banks" element={<AdminBanks />} />
               <Route path="rates" element={<AdminRates />} />
+              <Route path="sync" element={<AdminSync />} />
             </Route>
 
             {/* Public Routes - with standard Navbar/Footer */}

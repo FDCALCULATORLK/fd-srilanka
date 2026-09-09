@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { getScraper } from './scraperFactory';
+
 import { validateRatesList } from './core/validator';
 
 // Creates an admin client using the Service Role OR the passed Admin JWT
@@ -27,12 +27,12 @@ export async function triggerBankSync(bankId: string, adminToken: string) {
     throw new Error(`Bank ${bank.name} is configured for manual mode. Automated sync is disabled.`);
   }
 
-  const scraper = getScraper(bank.slug);
-  if (!scraper) {
-    throw new Error(`No automated scraper implemented for ${bank.name} yet.`);
-  }
-
+  
+  const { SyncEngine } = await import('./syncEngine');
+  const engine = new SyncEngine();
+  
   console.log(`[SyncManager] Starting sync for ${bank.name}...`);
+
   
   // 2. Start Sync Log
   const { data: syncLog } = await supabase.from('sync_logs').insert({
@@ -46,21 +46,23 @@ export async function triggerBankSync(bankId: string, adminToken: string) {
 
   try {
     // 3. Extract Rates
-    const rawRates = await scraper.scrape();
-    extractedCount = rawRates.length;
-    console.log(`[SyncManager] Extracted ${extractedCount} rates from ${bank.name}.`);
-
-    // 4. Validate Rates
-    const validRates = validateRatesList(rawRates);
-    console.log(`[SyncManager] Validated ${validRates.length} rates.`);
-
-    if (validRates.length === 0 && extractedCount > 0) {
-      throw new Error('All extracted rates failed validation. Aborting to protect database.');
+    
+    const scrapeResult = await engine.testScrape(bank.slug);
+    
+    if (!scrapeResult.success || !scrapeResult.bestResult) {
+      throw new Error(scrapeResult.error || 'All configured sources failed to yield valid rates.');
     }
+    
+    const validRates = scrapeResult.bestResult.rates;
+    extractedCount = validRates.length;
+    
+    const sourceUrl = scrapeResult.bestResult.sourceUrl;
+    const sourceType = scrapeResult.bestResult.sourceType;
+    const sourcePriority = scrapeResult.bestResult.sourcePriority;
+    const verificationStatus = sourceType === 'trusted_aggregator' ? 'pending_review' : 'verified';
 
-    if (validRates.length === 0) {
-      throw new Error('No rates extracted. Possible DOM change or blocking.');
-    }
+    console.log(`[SyncManager] Successfully extracted ${extractedCount} rates from ${sourceType} (${sourceUrl})`);
+
 
     // 5. Fetch existing automatic products
     const { data: existingProducts } = await supabase
@@ -79,14 +81,36 @@ export async function triggerBankSync(bankId: string, adminToken: string) {
         p.payment_frequency === scraped.paymentFrequency
       );
 
-      if (match) {
+      
+      if (verificationStatus === 'pending_review') {
+        // Safe Schema Change: Insert into pending_reviews instead of overwriting verified rate
+        await supabase.from('pending_reviews').insert({
+          bank_id: bankId,
+          product_id: match ? match.id : null,
+          product_name: scraped.productName,
+          customer_type: scraped.customerType,
+          tenure: scraped.tenure,
+          tenure_unit: scraped.tenureUnit,
+          previous_interest_rate: match ? match.interest_rate : null,
+          new_interest_rate: scraped.interestRate,
+          payment_frequency: scraped.paymentFrequency,
+          minimum_deposit: scraped.minimumDeposit || 0,
+          source_type: sourceType,
+          source_url: sourceUrl,
+          source_priority: sourcePriority
+        });
+        successCount++;
+      } else if (match) {
         // Did the rate change?
         if (Number(match.interest_rate) !== scraped.interestRate) {
           // Update Product
           await supabase.from('fd_products').update({
             interest_rate: scraped.interestRate,
             last_verified: new Date().toISOString(),
-            source_url: scraper.sourceUrl
+            source_url: sourceUrl,
+            source_type: sourceType,
+            source_priority: sourcePriority,
+            verification_status: verificationStatus
           }).eq('id', match.id);
 
           // Insert Rate History
@@ -94,7 +118,8 @@ export async function triggerBankSync(bankId: string, adminToken: string) {
             product_id: match.id,
             previous_interest_rate: match.interest_rate,
             new_interest_rate: scraped.interestRate,
-            source: 'automated_sync'
+            source_type: sourceType,
+            source: sourceType
           });
           successCount++;
         }
@@ -112,9 +137,12 @@ export async function triggerBankSync(bankId: string, adminToken: string) {
           minimum_deposit: scraped.minimumDeposit || 0,
           sync_mode: 'automatic',
           status: 'active',
-          source_url: scraper.sourceUrl,
+          source_url: sourceUrl,
           last_verified: new Date().toISOString(),
-          is_demo: false
+          is_demo: false,
+          source_type: sourceType,
+          source_priority: sourcePriority,
+          verification_status: verificationStatus
         }).select().single();
 
         if (newProd) {
@@ -122,7 +150,8 @@ export async function triggerBankSync(bankId: string, adminToken: string) {
             product_id: newProd.id,
             previous_interest_rate: 0,
             new_interest_rate: scraped.interestRate,
-            source: 'automated_sync_new'
+            source_type: sourceType,
+            source: sourceType
           });
           successCount++;
         }

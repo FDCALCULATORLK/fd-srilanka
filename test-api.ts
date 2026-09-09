@@ -11,8 +11,8 @@ async function runTests() {
       validate: (data: any) => data.success === true
     },
     {
-      name: 'TEST 2: 5,000 LKR, 12 months (Below minimum deposit)',
-      payload: { amount: 5000, tenure: 12, unit: 'months', customer_type: 'individual', payment_frequency: 'at_maturity' },
+      name: 'TEST 2: 100 LKR, 12 months (Below minimum deposit)',
+      payload: { amount: 100, tenure: 12, unit: 'months', customer_type: 'individual', payment_frequency: 'at_maturity' },
       expectStatus: 200,
       validate: (data: any) => data.success === true && data.results.length === 0
     },
@@ -35,10 +35,10 @@ async function runTests() {
       validate: (data: any) => data.success === false
     },
     {
-      name: 'TEST 6: 999 months (No matching product)',
+      name: 'TEST 6: 999 months (No matching exact product, fallback expected)',
       payload: { amount: 100000, tenure: 999, unit: 'months', customer_type: 'individual', payment_frequency: 'at_maturity' },
       expectStatus: 200,
-      validate: (data: any) => data.success === true && data.results.length === 0
+      validate: (data: any) => data.success === true && data.isExactMatch === false && data.results.length > 0 && !!data.strategyMessage
     },
     {
       name: 'TEST 7: 1 year (Using year calculation formula)',

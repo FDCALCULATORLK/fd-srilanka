@@ -6,6 +6,9 @@ export interface CompareResponseSuccess {
   success: true;
   request: CompareRequest;
   results: (FDCalculationResult & { isBestReturn?: boolean })[];
+  isExactMatch?: boolean;
+  fallbackMessage?: string;
+  strategyMessage?: string;
 }
 
 export interface CompareResponseError {

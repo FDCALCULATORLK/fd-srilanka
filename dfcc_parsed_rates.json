@@ -1,0 +1,107 @@
+[
+  {
+    "title": "Nominal Fixed Deposit Rate",
+    "content": {
+      "from_date": "2026-09-01T06:30:00.000Z"
+    }
+  },
+  {
+    "title": "Nominal Fixed Deposit Rate",
+    "content": {
+      "time_period": "3 Months",
+      "nominal": "10.00%",
+      "aer": "10.38%"
+    }
+  },
+  {
+    "title": "Nominal Fixed Deposit Rate",
+    "content": {
+      "time_period": "6 Months",
+      "nominal": "10.00%",
+      "aer": "10.25%"
+    }
+  },
+  {
+    "title": "Nominal Fixed Deposit Rate",
+    "content": {
+      "time_period": "1 Year",
+      "nominal": "11.00%",
+      "aer": "11.00%"
+    }
+  },
+  {
+    "title": "Monthly Fixed Deposit Rate",
+    "content": {
+      "time_period": "3 Months",
+      "monthly": "7.45%",
+      "aer": "7.71%",
+      "from_date": "2026-08-31T18:30:00.000Z"
+    }
+  },
+  {
+    "title": "Monthly Fixed Deposit Rate",
+    "content": {
+      "time_period": "3 Months",
+      "monthly": "9.92%",
+      "aer": "10.38%"
+    }
+  },
+  {
+    "title": "Monthly Fixed Deposit Rate",
+    "content": {
+      "time_period": "6 Months",
+      "monthly": "9.80%",
+      "aer": "10.25%"
+    }
+  },
+  {
+    "title": "Monthly Fixed Deposit Rate",
+    "content": {
+      "time_period": "1 Year",
+      "monthly": "10.48%",
+      "aer": "11.00%"
+    }
+  },
+  {
+    "title": "Special Fixed Deposit Product",
+    "content": {
+      "from_date": "2026-09-01T06:30:00.000Z"
+    }
+  },
+  {
+    "title": "Special Fixed Deposit Product",
+    "content": {
+      "product": "FD",
+      "tenor": "100 days",
+      "nominal_rate": "10.00%",
+      "aer": "10.37%"
+    }
+  },
+  {
+    "title": "Special Fixed Deposit Product",
+    "content": {
+      "product": "FD",
+      "tenor": "200 days",
+      "nominal_rate": "10.00%",
+      "aer": "10.23%"
+    }
+  },
+  {
+    "title": "Special Fixed Deposit Product",
+    "content": {
+      "tenor": "300 days",
+      "product": "FD",
+      "nominal_rate": "10.50%",
+      "aer": "10.60%"
+    }
+  },
+  {
+    "title": "Special Fixed Deposit Product",
+    "content": {
+      "product": "FD",
+      "tenor": "400 days",
+      "nominal_rate": "10.50%",
+      "aer": "10.45%"
+    }
+  }
+]

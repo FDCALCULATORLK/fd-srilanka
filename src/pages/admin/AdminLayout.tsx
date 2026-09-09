@@ -12,6 +12,7 @@ export default function AdminLayout() {
     { name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
     { name: 'Banks', path: '/admin/banks', icon: Building2 },
     { name: 'FD Rates', path: '/admin/rates', icon: Percent },
+    { name: 'Rate Sync', path: '/admin/sync', icon: Shield },
   ];
 
   return (
